@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a30">
+  <title>Un viaje al disco | Simulación de E/S</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #edf2ff;
+      --muted: #9eaccb;
+      --panel: #18243c;
+      --panel-soft: #1d2b47;
+      --line: #334361;
+      --blue: #79b8ff;
+      --teal: #6de0c0;
+      --amber: #ffca78;
+      --pink: #f08fb4;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 12% 0%, #243758 0, transparent 42rem),
+        #101a30;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 38px 0 52px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--teal);
+      font-size: .76rem;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      letter-spacing: -.045em;
+      line-height: 1.06;
+    }
+
+    .intro {
+      max-width: 720px;
+      margin: 14px 0 28px;
+      color: var(--muted);
+      font-size: 1.04rem;
+      line-height: 1.65;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .left-column, .right-column { display: grid; gap: 18px; }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgb(29 43 71 / 96%), rgb(22 33 55 / 98%));
+      box-shadow: 0 16px 38px rgb(3 9 22 / 24%);
+    }
+
+    .disk-card, .computer-card, .register-card, .steps-card { padding: 21px; }
+
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    h2, h3, p { margin-top: 0; }
+    h2 { margin-bottom: 4px; font-size: 1.12rem; }
+    h3 { margin-bottom: 8px; font-size: .9rem; }
+
+    .subheading, .caption, .small-note {
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.5;
+    }
+
+    .subheading { margin-bottom: 0; }
+
+    .disk-wrap {
+      display: grid;
+      place-items: center;
+      padding: 4px 0 16px;
+    }
+
+    .platter {
+      position: relative;
+      display: grid;
+      width: min(100%, 340px);
+      aspect-ratio: 1;
+      place-items: center;
+      border: 1px solid #6b7fa2;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, transparent 0 16%, rgb(12 21 38 / 20%) 16.4% 17%, transparent 17.4% 28%, rgb(152 178 215 / 20%) 28.4% 28.8%, transparent 29.2% 46%, rgb(152 178 215 / 15%) 46.4% 47%, transparent 47.4% 64%, rgb(152 178 215 / 14%) 64.4% 65%, transparent 65.4%),
+        repeating-conic-gradient(from 6deg, #263a5b 0deg 1deg, #1d2d49 1deg 3deg, #263a5b 3deg 4deg);
+      box-shadow: inset 0 0 34px #060e1e, 0 12px 25px rgb(0 0 0 / 28%);
+    }
+
+    .platter::before {
+      position: absolute;
+      right: 7%;
+      bottom: 14%;
+      width: 31%;
+      height: 8px;
+      border: 1px solid #8799b8;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #8294b0, #354968);
+      content: "";
+      transform: rotate(-31deg);
+      transform-origin: right center;
+    }
+
+    .platter::after {
+      position: absolute;
+      right: 5.2%;
+      bottom: 10.5%;
+      width: 18px;
+      height: 18px;
+      border: 3px solid #aebbd0;
+      border-radius: 50%;
+      background: #394d6d;
+      content: "";
+    }
+
+    .blocks-grid {
+      z-index: 1;
+      display: grid;
+      width: 79%;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .block {
+      display: grid;
+      min-width: 0;
+      min-height: 43px;
+      align-content: center;
+      justify-items: start;
+      padding: 4px 6px;
+      border: 1px solid #7184a5;
+      border-radius: 7px;
+      background: rgb(19 31 52 / 90%);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease;
+    }
+
+    .block:hover { border-color: var(--blue); transform: translateY(-2px); }
+    .block:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--amber);
+      outline-offset: 3px;
+    }
+
+    .block[aria-pressed="true"] {
+      border-color: var(--amber);
+      background: #53442f;
+      box-shadow: 0 0 0 1px var(--amber);
+    }
+
+    .block.is-active {
+      border-color: var(--teal);
+      background: #174b4d;
+      box-shadow: 0 0 0 2px var(--teal), 0 0 20px rgb(109 224 192 / 38%);
+    }
+
+    .block-address { color: #b6c4df; font-size: .62rem; }
+    .block-word { overflow: hidden; width: 100%; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+
+    .selection-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .83rem;
+    }
+
+    .selection-row strong { color: var(--ink); }
+
+    .operation-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0 10px;
+    }
+
+    .operation-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .operation-option:has(input:checked) {
+      border-color: var(--blue);
+      background: #253d5f;
+      color: var(--ink);
+    }
+
+    .operation-option input { accent-color: var(--blue); }
+
+    .write-field { display: grid; gap: 6px; margin: 12px 0; }
+    .write-field[hidden] { display: none; }
+    .write-field label { color: var(--muted); font-size: .82rem; }
+
+    .write-field input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #101a30;
+      color: var(--ink);
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+
+    .action-button {
+      min-height: 42px;
+      padding: 9px 15px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: var(--blue);
+      color: #101a30;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .action-button.secondary {
+      border-color: var(--line);
+      background: transparent;
+      color: var(--ink);
+    }
+
+    .action-button:disabled { opacity: .48; cursor: not-allowed; }
+
+    .computer {
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+      padding: 12px 0 4px;
+    }
+
+    .monitor {
+      width: min(100%, 390px);
+      padding: 12px;
+      border: 2px solid #607493;
+      border-radius: 13px;
+      background: #0c1527;
+      box-shadow: inset 0 0 20px rgb(0 0 0 / 35%);
+    }
+
+    .screen {
+      display: grid;
+      min-height: 86px;
+      align-content: center;
+      padding: 13px;
+      border: 1px solid #335361;
+      border-radius: 7px;
+      background: linear-gradient(145deg, #102c37, #10222f);
+      color: #c3f5e6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .94rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .monitor-neck { width: 50px; height: 17px; background: #526785; }
+    .monitor-base { width: 104px; height: 8px; border-radius: 8px 8px 3px 3px; background: #7185a3; }
+    .keyboard { width: min(75%, 260px); height: 17px; border: 1px solid #637797; border-radius: 4px 4px 10px 10px; background: repeating-linear-gradient(90deg, #324563 0 9px, #263956 9px 11px); }
+
+    .computer-status {
+      min-height: 1.3em;
+      margin: 0;
+      color: var(--muted);
+      font-size: .8rem;
+      text-align: center;
+    }
+
+    .register-card { overflow: hidden; }
+    .cpu-and-bus { display: grid; gap: 10px; }
+
+    .cpu-box, .io-box {
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgb(12 22 40 / 54%);
+    }
+
+    .box-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+      font-size: .83rem;
+      font-weight: 800;
+    }
+
+    .chip-label { color: var(--muted); font-size: .7rem; font-weight: 500; }
+    .register-list { display: grid; gap: 6px; margin: 0; }
+    .register-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; font-size: .78rem; }
+    .register-row dt { color: var(--muted); }
+    .register-row dd { overflow-wrap: anywhere; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .io-registers { grid-template-columns: 1fr 1fr; gap: 9px 12px; }
+    .io-registers .register-row { display: grid; grid-template-columns: 1fr; gap: 2px; }
+    .io-registers dd { color: var(--teal); }
+
+    .bus {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      color: var(--muted);
+      font-size: .72rem;
+      text-align: center;
+    }
+
+    .bus-line { height: 2px; background: var(--line); }
+    .bus[data-active="true"] .bus-line { background: var(--teal); box-shadow: 0 0 9px var(--teal); }
+    .bus-name { display: grid; gap: 2px; }
+    .bus-name strong { color: var(--ink); font-size: .76rem; }
+
+    .interrupt-indicator {
+      margin-top: 11px;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: .79rem;
+    }
+
+    .interrupt-indicator.is-active {
+      border-color: var(--pink);
+      background: rgb(240 143 180 / 12%);
+      color: #ffd9e7;
+      box-shadow: 0 0 16px rgb(240 143 180 / 22%);
+    }
+
+    .steps { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .step {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      align-items: start;
+      gap: 9px;
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.42;
+    }
+
+    .step-number {
+      display: grid;
+      width: 25px;
+      height: 25px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      font-size: .72rem;
+    }
+
+    .step[aria-current="step"] { color: var(--ink); }
+    .step[aria-current="step"] .step-number { border-color: var(--amber); background: #51432f; color: var(--amber); }
+    .step.is-done .step-number { border-color: var(--teal); background: #174b4d; color: var(--teal); }
+
+    .explanation {
+      margin: 14px 0 0;
+      padding: 11px 12px;
+      border-left: 3px solid var(--blue);
+      border-radius: 0 8px 8px 0;
+      background: rgb(121 184 255 / 8%);
+      color: #c4d2ec;
+      font-size: .79rem;
+      line-height: 1.5;
+    }
+
+    .small-note { margin: 10px 0 0; font-size: .76rem; }
+
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .page { width: min(100% - 22px, 620px); padding-top: 26px; }
+    }
+
+    @media (max-width: 420px) {
+      .disk-card, .computer-card, .register-card, .steps-card { padding: 16px; }
+      .platter { width: min(100%, 305px); }
+      .block { min-height: 39px; padding: 3px 4px; }
+      .block-address { font-size: .57rem; }
+      .block-word { font-size: .66rem; }
+      .selection-row { flex-direction: column; gap: 5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <p class="eyebrow">Laboratorio visual · sistemas operativos</p>
+    <h1>Un viaje al disco</h1>
+    <p class="intro">Elige una palabra almacenada en un bloque y sigue su recorrido entre el disco, el controlador de E/S y el computador. Avanza paso a paso para ver cuándo aparece la interrupción.</p>
+
+    <div class="layout">
+      <div class="left-column">
+        <section class="card disk-card" aria-labelledby="disk-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="disk-title">1. Elige un bloque del disco</h2>
+              <p class="subheading">Cada bloque guarda una palabra del mensaje.</p>
+            </div>
+            <span class="chip-label">Disco · 18 bloques</span>
+          </div>
+
+          <div class="disk-wrap">
+            <div class="platter" role="group" aria-label="Plato del disco con bloques seleccionables">
+              <div class="blocks-grid" id="blocks" role="group" aria-label="Bloques de datos"></div>
+            </div>
+          </div>
+
+          <div class="selection-row" aria-live="polite">
+            <span>Bloque seleccionado: <strong id="selected-address">ninguno</strong></span>
+            <span>Contenido: <strong id="selected-word">—</strong></span>
+          </div>
+
+          <fieldset id="operation-controls" class="operation-controls">
+            <legend class="caption">Operación solicitada por el programa</legend>
+            <label class="operation-option"><input type="radio" name="operation" value="read" checked> Leer</label>
+            <label class="operation-option"><input type="radio" name="operation" value="write"> Escribir</label>
+          </fieldset>
+
+          <div class="write-field" id="write-field" hidden>
+            <label for="write-value">Palabra nueva para este bloque</label>
+            <input id="write-value" type="text" maxlength="18" autocomplete="off" placeholder="Escribe una palabra">
+          </div>
+
+          <div class="actions">
+            <button class="action-button" id="start-button" type="button" disabled>Iniciar lectura</button>
+            <button class="action-button secondary" id="next-button" type="button" disabled>Avanzar paso</button>
+            <button class="action-button secondary" id="reset-button" type="button" hidden>Nueva operación</button>
+          </div>
+          <p class="small-note">Prueba a escribir una palabra y observa cómo el contenido del bloque cambia al completar la transferencia.</p>
+        </section>
+
+        <section class="card computer-card" aria-labelledby="computer-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="computer-title">3. Resultado en el computador</h2>
+              <p class="subheading">La aplicación recibe el resultado cuando el SO atiende la interrupción.</p>
+            </div>
+          </div>
+          <div class="computer">
+            <div class="monitor">
+              <div class="screen" id="computer-screen">Esperando una solicitud…</div>
+            </div>
+            <div class="monitor-neck" aria-hidden="true"></div>
+            <div class="monitor-base" aria-hidden="true"></div>
+            <div class="keyboard" aria-hidden="true"></div>
+            <p class="computer-status" id="computer-status" aria-live="polite">Selecciona un bloque para comenzar.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="right-column">
+        <section class="card register-card" aria-labelledby="register-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="register-title">2. CPU, bus y controlador</h2>
+              <p class="subheading">Mira qué valores cambian durante cada paso.</p>
+            </div>
+          </div>
+
+          <div class="cpu-and-bus">
+            <div class="cpu-box">
+              <div class="box-title"><span>CPU · registros internos</span><span class="chip-label">procesador</span></div>
+              <dl class="register-list">
+                <div class="register-row"><dt>PC</dt><dd id="cpu-pc">0x0040</dd></div>
+                <div class="register-row"><dt>IR</dt><dd id="cpu-ir">ESPERA</dd></div>
+                <div class="register-row"><dt>R0</dt><dd id="cpu-r0">—</dd></div>
+              </dl>
+            </div>
+
+            <div class="bus" id="bus" data-active="false" aria-live="polite">
+              <span class="bus-line" aria-hidden="true"></span>
+              <span class="bus-name"><strong id="bus-name">Bus del sistema</strong><span id="bus-message">En espera</span></span>
+              <span class="bus-line" aria-hidden="true"></span>
+            </div>
+
+            <div class="io-box">
+              <div class="box-title"><span>Registros del controlador de E/S</span><span class="chip-label">interfaz del dispositivo</span></div>
+              <dl class="register-list io-registers">
+                <div class="register-row"><dt>Dirección</dt><dd id="reg-address">—</dd></div>
+                <div class="register-row"><dt>Control</dt><dd id="reg-control">—</dd></div>
+                <div class="register-row"><dt>Estado</dt><dd id="reg-status">Listo</dd></div>
+                <div class="register-row"><dt>Dato</dt><dd id="reg-data">—</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <div class="interrupt-indicator" id="interrupt" role="status">Interrupción (IRQ): inactiva</div>
+          <p class="explanation">El programa pide la operación al sistema operativo. El controlador y su driver usan el bus para comunicarse con los registros de E/S; no son registros de la CPU ni los consulta directamente una aplicación de usuario.</p>
+        </section>
+
+        <section class="card steps-card" aria-labelledby="steps-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="steps-title">Recorrido de la solicitud</h2>
+              <p class="subheading" id="step-summary">Selecciona un bloque y empieza.</p>
+            </div>
+          </div>
+          <ol class="steps" id="steps">
+            <li class="step" data-step="0"><span class="step-number">1</span><span>El programa solicita leer o escribir un bloque.</span></li>
+            <li class="step" data-step="1"><span class="step-number">2</span><span>El driver configura dirección y comando en el controlador.</span></li>
+            <li class="step" data-step="2"><span class="step-number">3</span><span>El disco localiza el bloque solicitado.</span></li>
+            <li class="step" data-step="3"><span class="step-number">4</span><span>El dato viaja entre el disco y el registro de datos.</span></li>
+            <li class="step" data-step="4"><span class="step-number">5</span><span>El dispositivo señala que terminó: genera una interrupción.</span></li>
+            <li class="step" data-step="5"><span class="step-number">6</span><span>El SO atiende la interrupción y entrega el resultado.</span></li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const words = [
+      "Cuando", "veas", "campos", "de", "trigo", "dorado,", "pensarás", "en", "mi",
+      "cabello;", "así,", "incluso", "lejos,", "habrá", "algo", "que", "nos", "una."
+    ];
+    const blockContainer = document.querySelector("#blocks");
+    const selectedAddress = document.querySelector("#selected-address");
+    const selectedWord = document.querySelector("#selected-word");
+    const startButton = document.querySelector("#start-button");
+    const nextButton = document.querySelector("#next-button");
+    const resetButton = document.querySelector("#reset-button");
+    const writeField = document.querySelector("#write-field");
+    const writeInput = document.querySelector("#write-value");
+    const operationControls = document.querySelector("#operation-controls");
+    const computerScreen = document.querySelector("#computer-screen");
+    const computerStatus = document.querySelector("#computer-status");
+    const interrupt = document.querySelector("#interrupt");
+    const steps = [...document.querySelectorAll(".step")];
+    let selectedBlock = null;
+    let phase = -1;
+    let operation = "read";
+    let pendingWord = "";
+
+    const addressFor = index => `B${String(index).padStart(2, "0")}`;
+    const currentWord = () => words[selectedBlock];
+    const selectedOperation = () => document.querySelector('input[name="operation"]:checked').value;
+    const active = () => phase >= 0;
+
+    function renderBlocks() {
+      blockContainer.replaceChildren(...words.map((word, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "block";
+        button.dataset.index = String(index);
+        button.setAttribute("aria-pressed", String(selectedBlock === index));
+        button.setAttribute("aria-label", `Bloque ${addressFor(index)}: ${word}`);
+        button.innerHTML = `<span class="block-address">${addressFor(index)}</span><span class="block-word"></span>`;
+        button.querySelector(".block-word").textContent = word;
+        if (phase === 2 && selectedBlock === index) button.classList.add("is-active");
+        return button;
+      }));
+    }
+
+    function renderSelection() {
+      selectedAddress.textContent = selectedBlock === null ? "ninguno" : addressFor(selectedBlock);
+      selectedWord.textContent = selectedBlock === null ? "—" : currentWord();
+      startButton.disabled = selectedBlock === null || active();
+      renderBlocks();
+    }
+
+    function renderSteps() {
+      steps.forEach((item, index) => {
+        item.classList.toggle("is-done", phase > index);
+        if (phase === index) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+    }
+
+    function setBus(message, isActive = true, name = "Bus del sistema") {
+      document.querySelector("#bus").dataset.active = String(isActive);
+      document.querySelector("#bus-name").textContent = name;
+      document.querySelector("#bus-message").textContent = message;
+    }
+
+    function showPhase() {
+      renderSteps();
+      renderBlocks();
+      const direction = operation === "read" ? "lectura" : "escritura";
+      const word = currentWord();
+      const address = addressFor(selectedBlock);
+
+      switch (phase) {
+        case 0:
+          document.querySelector("#cpu-ir").textContent = `SOLICITUD_${operation.toUpperCase()}`;
+          document.querySelector("#cpu-r0").textContent = `${direction}(${address})`;
+          setBus("Solicitud del programa al SO", false, "Llamada al sistema");
+          computerStatus.textContent = `El programa solicita la ${direction} del bloque ${address}.`;
+          break;
+        case 1:
+          document.querySelector("#reg-address").textContent = address;
+          document.querySelector("#reg-control").textContent = operation === "read" ? "LEER" : "ESCRIBIR";
+          document.querySelector("#reg-status").textContent = "Ocupado";
+          setBus("Dirección + comando");
+          computerStatus.textContent = "El driver configura el controlador mediante sus registros de E/S.";
+          break;
+        case 2:
+          document.querySelector("#reg-status").textContent = "Posicionando cabezal";
+          setBus("Control del dispositivo");
+          computerStatus.textContent = `El disco se desplaza hasta ${address}.`;
+          break;
+        case 3:
+          if (operation === "read") {
+            document.querySelector("#reg-data").textContent = word;
+            computerStatus.textContent = `El registro de datos recibe «${word}».`;
+          } else {
+            words[selectedBlock] = pendingWord;
+            document.querySelector("#reg-data").textContent = pendingWord;
+            computerStatus.textContent = `El registro de datos envía «${pendingWord}» al bloque.`;
+          }
+          document.querySelector("#reg-status").textContent = operation === "read" ? "Dato disponible" : "Dato escrito";
+          setBus(operation === "read" ? `Disco → controlador: ${word}` : `Controlador → disco: ${pendingWord}`, true, "Bus de datos");
+          renderSelection();
+          break;
+        case 4:
+          document.querySelector("#reg-status").textContent = "Listo";
+          interrupt.classList.add("is-active");
+          interrupt.textContent = "Interrupción (IRQ): activa · el dispositivo avisa que terminó";
+          setBus("IRQ enviada a la CPU", true, "Controlador de interrupciones");
+          computerStatus.textContent = "El dispositivo señala que terminó; el controlador de interrupciones deriva la IRQ a la CPU.";
+          break;
+        case 5:
+          document.querySelector("#cpu-ir").textContent = "ATENDER_IRQ";
+          document.querySelector("#cpu-r0").textContent = operation === "read" ? word : "ESCRITURA_OK";
+          interrupt.textContent = "Interrupción (IRQ): atendida por el SO";
+          setBus("Resultado entregado al programa", false);
+          computerScreen.textContent = operation === "read"
+            ? `Bloque ${address}: «${word}»`
+            : `Bloque ${address} actualizado: «${pendingWord}»`;
+          computerStatus.textContent = operation === "read"
+            ? "El SO copia el dato a la aplicación."
+            : "El SO confirma que la escritura terminó.";
+          nextButton.disabled = true;
+          nextButton.hidden = true;
+          resetButton.hidden = false;
+          document.querySelector("#step-summary").textContent = "Operación completada.";
+          break;
+      }
+
+      if (phase < 5) {
+        nextButton.disabled = false;
+        nextButton.textContent = phase === 4 ? "Atender interrupción" : "Avanzar paso";
+      }
+      if (phase === 0) document.querySelector("#step-summary").textContent = `Paso ${phase + 1} de 6 · solicitud iniciada`;
+      else if (phase > 0 && phase < 5) document.querySelector("#step-summary").textContent = `Paso ${phase + 1} de 6`;
+    }
+
+    blockContainer.addEventListener("click", event => {
+      const button = event.target.closest(".block");
+      if (!button || active()) return;
+      selectedBlock = Number(button.dataset.index);
+      renderSelection();
+      startButton.disabled = false;
+      computerStatus.textContent = `Bloque ${addressFor(selectedBlock)} listo para una operación.`;
+    });
+
+    operationControls.addEventListener("change", () => {
+      operation = selectedOperation();
+      const isWrite = operation === "write";
+      writeField.hidden = !isWrite;
+      startButton.textContent = isWrite ? "Iniciar escritura" : "Iniciar lectura";
+      writeInput.required = isWrite;
+      startButton.disabled = selectedBlock === null;
+    });
+
+    startButton.addEventListener("click", () => {
+      operation = selectedOperation();
+      if (selectedBlock === null || active()) return;
+      if (operation === "write") {
+        pendingWord = writeInput.value.trim();
+        if (!pendingWord || /\s/.test(pendingWord)) {
+          writeInput.setCustomValidity("Escribe una sola palabra, sin espacios.");
+          writeInput.reportValidity();
+          return;
+        }
+        writeInput.setCustomValidity("");
+      }
+      interrupt.classList.remove("is-active");
+      interrupt.textContent = "Interrupción (IRQ): inactiva";
+      document.querySelector("#reg-data").textContent = "—";
+      document.querySelector("#cpu-pc").textContent = "0x0044";
+      phase = 0;
+      nextButton.hidden = false;
+      nextButton.disabled = false;
+      resetButton.hidden = true;
+      operationControls.disabled = true;
+      showPhase();
+    });
+
+    nextButton.addEventListener("click", () => {
+      if (!active() || phase >= 5) return;
+      phase += 1;
+      showPhase();
+    });
+
+    resetButton.addEventListener("click", () => {
+      phase = -1;
+      operation = selectedOperation();
+      operationControls.disabled = false;
+      document.querySelector("#cpu-pc").textContent = "0x0040";
+      document.querySelector("#cpu-ir").textContent = "ESPERA";
+      document.querySelector("#cpu-r0").textContent = "—";
+      document.querySelector("#reg-address").textContent = "—";
+      document.querySelector("#reg-control").textContent = "—";
+      document.querySelector("#reg-status").textContent = "Listo";
+      document.querySelector("#reg-data").textContent = "—";
+      interrupt.classList.remove("is-active");
+      interrupt.textContent = "Interrupción (IRQ): inactiva";
+      computerScreen.textContent = "Esperando una solicitud…";
+      computerStatus.textContent = "Selecciona un bloque para comenzar.";
+      document.querySelector("#step-summary").textContent = "Selecciona un bloque y empieza.";
+      setBus("En espera", false);
+      nextButton.disabled = true;
+      resetButton.hidden = true;
+      renderSteps();
+      renderSelection();
+    });
+
+    renderBlocks();
+  </script>
+</body>
+</html>
